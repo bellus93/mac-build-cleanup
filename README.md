@@ -17,7 +17,8 @@ It looks at:
 /plugin install mac-build-cleanup@mac-build-cleanup
 ```
 
-Then ask Claude something like "my Mac is full, what can I delete in ~/Projects?".
+Then ask Claude something like "my Mac is full, what can I delete?". You can name the folder that contains your
+projects, wherever it is. If you don't, Claude looks for it or asks.
 
 ## How it stays safe
 
@@ -36,7 +37,8 @@ Deletion is permanent: nothing goes to the Trash.
 
 ## Use it without Claude
 
-The script needs only Python 3.9 or later.
+The script needs only Python 3.9 or later. Replace `~/Projects` with the folder that contains your projects; you can
+pass more than one.
 
 ```bash
 cd skills/mac-build-cleanup/scripts
@@ -45,7 +47,8 @@ python3 build_cleanup.py clean --build ~/Projects/app/build
 python3 build_cleanup.py clean --build ~/Projects/app/build --yes
 ```
 
-`scan` only reads, and `clean` without `--yes` is a preview.
+`scan` only reads, and `clean` without `--yes` is a preview. Without a folder, `scan` lists only DerivedData, simulators
+and runtimes.
 
 ## Limits
 

@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import subprocess
 import sys
 import time
@@ -44,6 +45,11 @@ def parse_arguments() -> argparse.Namespace:
 
 
 def scan(options: argparse.Namespace) -> int:
+    # An empty report for a mistyped folder would look like there is nothing to clean.
+    missing = [item for item in options.roots if not os.path.isdir(os.path.expanduser(item))]
+    if missing:
+        print(f"Folder not found: {', '.join(missing)}. Pass the folder that contains your projects.", file=sys.stderr)
+        return 2
     root = options.derived_data_root or derived_data.default_root()
     opened = mac_system.open_paths()
     build_paths = sorted({path for item in options.roots for path in builds.find(item)})
@@ -59,7 +65,7 @@ def scan(options: argparse.Namespace) -> int:
         build_reports = [job.result() for job in build_jobs]
         derived_reports = [job.result() for job in derived_jobs]
 
-    warnings = []
+    warnings = [] if options.roots else ["build folders not scanned: pass the folder that contains your projects"]
     devices, runtimes, snapshots = [], [], []
     try:
         devices = simulators.list_devices()

@@ -18,6 +18,7 @@ import derived_data
 import mac_system
 import simulators
 
+SCRIPT = Path(__file__).resolve().parent.parent / "skills/mac-build-cleanup/scripts/build_cleanup.py"
 LONG_AGO = 1_600_000_000
 
 
@@ -189,6 +190,16 @@ class SimulatorsTest(unittest.TestCase):
         simulators.delete_device(self.devices["OLD"], self.call)
         simulators.delete_runtime(self.runtimes["9.3"], self.call)
         self.assertEqual(self.call.deleted, [("delete", "OLD"), ("runtime", "delete", "R9.3")])
+
+
+class ScanCommandTest(unittest.TestCase):
+    def test_missing_folder_is_an_error_instead_of_an_empty_report(self) -> None:
+        result = subprocess.run(
+            [sys.executable, "-B", str(SCRIPT), "scan", "/no/such/folder"], capture_output=True, text=True,
+        )
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("Folder not found: /no/such/folder", result.stderr)
+        self.assertEqual(result.stdout, "")
 
 
 class OpenPathsTest(unittest.TestCase):
