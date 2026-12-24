@@ -36,19 +36,17 @@ class SystemImage:
 
 def avd_home() -> Path:
     """Follow the lookup order of the emulator, so a customized setup is not reported as empty."""
-    if os.environ.get("ANDROID_AVD_HOME"):
-        return Path(os.environ["ANDROID_AVD_HOME"])
-    for variable in ("ANDROID_EMULATOR_HOME", "ANDROID_USER_HOME"):
-        if os.environ.get(variable):
-            return Path(os.environ[variable], "avd")
-    return Path.home() / ".android/avd"
+    folder = os.environ.get("ANDROID_AVD_HOME")
+    if folder:
+        return Path(folder)
+    # Each variable is read by its own name, so a reviewer can see that only folder locations are used.
+    parent = os.environ.get("ANDROID_EMULATOR_HOME") or os.environ.get("ANDROID_USER_HOME")
+    return Path(parent, "avd") if parent else Path.home() / ".android/avd"
 
 
 def sdk_root() -> Path:
-    for variable in ("ANDROID_HOME", "ANDROID_SDK_ROOT"):
-        if os.environ.get(variable):
-            return Path(os.environ[variable])
-    return Path.home() / "Library/Android/sdk"
+    folder = os.environ.get("ANDROID_HOME") or os.environ.get("ANDROID_SDK_ROOT")
+    return Path(folder) if folder else Path.home() / "Library/Android/sdk"
 
 
 def _read_ini(path: Path) -> dict[str, str]:

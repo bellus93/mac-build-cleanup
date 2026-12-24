@@ -8,6 +8,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 SCRIPT = Path(__file__).resolve().parent.parent / "skills/mac-build-cleanup/scripts/build_cleanup.py"
 sys.path.insert(0, str(SCRIPT.parent))
@@ -55,6 +56,20 @@ class AndroidTest(unittest.TestCase):
         return subprocess.run(
             [sys.executable, "-B", str(SCRIPT), "clean", *args], capture_output=True, text=True, env=environment,
         )
+
+    def folders_with(self, **variables: str) -> tuple[str, str]:
+        with mock.patch.dict(os.environ, {"HOME": "/Users/dev", **variables}, clear=True):
+            return str(android.avd_home()), str(android.sdk_root())
+
+    def test_finds_customized_folders_in_the_order_of_the_android_tools(self) -> None:
+        default_home, default_sdk = "/Users/dev/.android/avd", "/Users/dev/Library/Android/sdk"
+        homes = {"ANDROID_AVD_HOME": "/a", "ANDROID_EMULATOR_HOME": "/e", "ANDROID_USER_HOME": "/u"}
+        sdks = {"ANDROID_HOME": "/sdk", "ANDROID_SDK_ROOT": "/old-sdk"}
+        self.assertEqual(self.folders_with(), (default_home, default_sdk))
+        self.assertEqual(self.folders_with(**homes, **sdks), ("/a", "/sdk"))
+        self.assertEqual(self.folders_with(**{**homes, "ANDROID_AVD_HOME": ""}), ("/e/avd", default_sdk))
+        self.assertEqual(self.folders_with(ANDROID_USER_HOME="/u"), ("/u/avd", default_sdk))
+        self.assertEqual(self.folders_with(ANDROID_HOME="", ANDROID_SDK_ROOT="/old-sdk"), (default_home, "/old-sdk"))
 
     def test_deletes_emulator_with_its_ini_and_leaves_the_others(self) -> None:
         old, other = self.add_emulator("Old", "android-35/g/arm"), self.add_emulator("Other", "android-35/g/arm")
