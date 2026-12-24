@@ -8,7 +8,6 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
-from unittest import mock
 
 SCRIPT = Path(__file__).resolve().parent.parent / "skills/mac-build-cleanup/scripts/build_cleanup.py"
 sys.path.insert(0, str(SCRIPT.parent))
@@ -16,6 +15,7 @@ sys.path.insert(0, str(SCRIPT.parent))
 import android
 
 LONG_AGO = 1_600_000_000
+SYSTEM_PATH = "/usr/bin:/bin:/usr/sbin:/sbin"
 
 
 class AndroidTest(unittest.TestCase):
@@ -51,15 +51,21 @@ class AndroidTest(unittest.TestCase):
         found = android.list_images(self.sdk, list(self.emulators().values()), [])
         return {item.identifier: item for item in found}
 
-    def run_clean(self, *args: str) -> subprocess.CompletedProcess:
-        environment = {**os.environ, "ANDROID_AVD_HOME": str(self.home), "ANDROID_HOME": str(self.sdk)}
+    def run_python(self, *args: str, **variables: str) -> subprocess.CompletedProcess:
+        """Start from an empty environment, so the settings of this Mac never reach the test."""
         return subprocess.run(
-            [sys.executable, "-B", str(SCRIPT), "clean", *args], capture_output=True, text=True, env=environment,
+            [sys.executable, "-B", *args], capture_output=True, text=True, cwd=SCRIPT.parent,
+            env={"PATH": SYSTEM_PATH, **variables},
         )
 
-    def folders_with(self, **variables: str) -> tuple[str, str]:
-        with mock.patch.dict(os.environ, {"HOME": "/Users/dev", **variables}, clear=True):
-            return str(android.avd_home()), str(android.sdk_root())
+    def run_clean(self, *args: str) -> subprocess.CompletedProcess:
+        return self.run_python(
+            str(SCRIPT), "clean", *args, ANDROID_AVD_HOME=str(self.home), ANDROID_HOME=str(self.sdk),
+        )
+
+    def folders_with(self, **variables: str) -> tuple[str, ...]:
+        code = "import android; print(android.avd_home(), android.sdk_root())"
+        return tuple(self.run_python("-c", code, HOME="/Users/dev", **variables).stdout.split())
 
     def test_finds_customized_folders_in_the_order_of_the_android_tools(self) -> None:
         default_home, default_sdk = "/Users/dev/.android/avd", "/Users/dev/Library/Android/sdk"
