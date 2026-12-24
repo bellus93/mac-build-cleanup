@@ -11,6 +11,11 @@ It looks at:
 - Android emulators, including the ones that can no longer start, and the system images nobody uses
 - local Time Machine snapshots, which explain why free space may not grow right after a cleanup
 
+This is the report that Claude works from, here with invented projects and added colors. Claude turns it into groups,
+says what you would lose, and waits for your choice.
+
+![Scan report with sizes, last-used dates, the release package it keeps and a build it refuses to delete because it is in use](docs/scan-example.png)
+
 ## Install
 
 ```
