@@ -1,0 +1,12 @@
+{
+  "name": "mac-build-cleanup",
+  "owner": { "name": "Kristian Bellò" },
+  "metadata": { "description": "Disk cleanup for mobile developers on macOS." },
+  "plugins": [
+    {
+      "name": "mac-build-cleanup",
+      "source": "./",
+      "description": "Safely free the disk space taken by Flutter, Gradle, Kotlin and Xcode builds, DerivedData and unused iOS simulators on a Mac."
+    }
+  ]
+}

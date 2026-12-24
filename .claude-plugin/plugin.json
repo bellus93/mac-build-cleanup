@@ -1,0 +1,10 @@
+{
+  "name": "mac-build-cleanup",
+  "description": "Safely free the disk space taken by Flutter, Gradle, Kotlin and Xcode builds, DerivedData and unused iOS simulators on a Mac.",
+  "version": "1.0.0",
+  "author": { "name": "Kristian Bellò", "url": "https://github.com/bellus93" },
+  "homepage": "https://github.com/bellus93/mac-build-cleanup",
+  "repository": "https://github.com/bellus93/mac-build-cleanup",
+  "license": "MIT",
+  "keywords": ["macos", "xcode", "flutter", "gradle", "simulator", "disk-space", "cleanup"]
+}
