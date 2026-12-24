@@ -7,6 +7,7 @@ import re
 import shutil
 import subprocess
 import unicodedata
+from pathlib import Path
 
 DATA_VOLUME = "/System/Volumes/Data"
 _ESCAPED_BYTES = re.compile(r"(?:\\x[0-9a-f]{2})+")
@@ -58,6 +59,30 @@ def open_paths() -> list[str]:
 def is_open(folder: str, paths: list[str]) -> bool:
     root = normalize(folder)
     return any(path == root or path.startswith(root + os.sep) for path in paths)
+
+
+def path_state(name: str) -> str:
+    """Tell a deleted item from one on an unplugged disk, which would look just as missing."""
+    path = Path(name)
+    if path.exists():
+        return "exists"
+    if path.parts[:2] == ("/", "Volumes") and len(path.parts) > 2 and not os.path.ismount(Path(*path.parts[:3])):
+        return "disk not mounted"
+    return "missing"
+
+
+def folder_usage(folder: str) -> tuple[int, float]:
+    """Bytes really allocated, since disk images are sparse, and the time of the last write."""
+    size, last_write = 0, 0.0
+    for current, _, files in os.walk(folder):
+        for name in files:
+            try:
+                info = os.lstat(os.path.join(current, name))
+            except FileNotFoundError:
+                continue  # A running program replaced it: last_write reports that activity.
+            size += info.st_blocks * 512
+            last_write = max(last_write, info.st_mtime)
+    return size, last_write
 
 
 def free_bytes() -> int:

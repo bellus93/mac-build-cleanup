@@ -13,6 +13,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "skills/mac-build-cleanup/scripts"))
 
+import android
 import builds
 import derived_data
 import mac_system
@@ -125,9 +126,9 @@ class DerivedDataTest(unittest.TestCase):
         return info.parent
 
     def test_tells_deleted_projects_from_unmounted_disks(self) -> None:
-        self.assertEqual(derived_data.workspace_state(str(self.root)), "exists")
-        self.assertEqual(derived_data.workspace_state(str(self.root / "gone")), "missing")
-        self.assertEqual(derived_data.workspace_state("/Volumes/NoSuchDisk/app"), "disk not mounted")
+        self.assertEqual(mac_system.path_state(str(self.root)), "exists")
+        self.assertEqual(mac_system.path_state(str(self.root / "gone")), "missing")
+        self.assertEqual(mac_system.path_state("/Volumes/NoSuchDisk/app"), "disk not mounted")
 
     def test_deletes_only_folders_directly_inside_root(self) -> None:
         folder = self.add("App-abc", "/gone/App.xcodeproj")

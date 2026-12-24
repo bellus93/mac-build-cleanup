@@ -33,16 +33,6 @@ def default_root() -> str:
     return custom if custom.startswith("/") else os.path.expanduser(DEFAULT_ROOT)
 
 
-def workspace_state(workspace: str) -> str:
-    """Tell a deleted project from one on an unplugged disk, which would look just as missing."""
-    path = Path(workspace)
-    if path.exists():
-        return "exists"
-    if path.parts[:2] == ("/", "Volumes") and len(path.parts) > 2 and not os.path.ismount(Path(*path.parts[:3])):
-        return "disk not mounted"
-    return "missing"
-
-
 def find(root: str) -> list[str]:
     base = Path(root)
     # Folders without info.plist (ModuleCache.noindex and the like) are shared by every project.
@@ -60,16 +50,8 @@ def inspect(path: str, root: str, opened: list[str], idle_minutes: int) -> Deriv
     except (OSError, KeyError, plistlib.InvalidFileException) as error:
         report.blockers.append(f"no readable project in info.plist ({type(error).__name__})")
         return report
-    report.workspace_state = workspace_state(report.workspace)
-
-    for current, _, files in os.walk(folder):
-        for name in files:
-            try:
-                info = os.lstat(os.path.join(current, name))
-            except FileNotFoundError:
-                continue  # A running build replaced it: last_write reports that activity.
-            report.size_bytes += info.st_blocks * 512
-            report.last_write = max(report.last_write, info.st_mtime)
+    report.workspace_state = mac_system.path_state(report.workspace)
+    report.size_bytes, report.last_write = mac_system.folder_usage(str(folder))
     if mac_system.is_open(str(folder), opened):
         report.blockers.append("files open in a running process")
     if time.time() - report.last_write < idle_minutes * 60:

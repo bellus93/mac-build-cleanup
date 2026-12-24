@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Find and delete build leftovers, DerivedData and simulators on macOS. Nothing is deleted without --yes."""
+"""Find and delete build leftovers, DerivedData, simulators and emulators on macOS. Only --yes deletes."""
 
 from __future__ import annotations
 
@@ -13,6 +13,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict
 from typing import Callable
 
+import android
 import builds
 import derived_data
 import mac_system
@@ -35,6 +36,8 @@ def parse_arguments() -> argparse.Namespace:
     clean.add_argument("--derived-data", action="append", default=[], metavar="PATH")
     clean.add_argument("--simulator", action="append", default=[], metavar="UDID")
     clean.add_argument("--runtime", action="append", default=[], metavar="ID")
+    clean.add_argument("--emulator", action="append", default=[], metavar="NAME")
+    clean.add_argument("--system-image", action="append", default=[], metavar="ID")
     clean.add_argument("--yes", action="store_true", help="really delete, with no way back")
 
     for command in (scan, clean):
@@ -62,8 +65,13 @@ def scan(options: argparse.Namespace) -> int:
             pool.submit(derived_data.inspect, path, root, opened, options.idle_minutes)
             for path in derived_data.find(root)
         ]
+        emulator_job = pool.submit(
+            android.list_emulators, android.avd_home(), android.sdk_root(), opened, options.idle_minutes,
+        )
         build_reports = [job.result() for job in build_jobs]
         derived_reports = [job.result() for job in derived_jobs]
+        emulators = emulator_job.result()
+    images = android.list_images(android.sdk_root(), emulators, opened)
 
     warnings = [] if options.roots else ["build folders not scanned: pass the folder that contains your projects"]
     devices, runtimes, snapshots = [], [], []
@@ -84,6 +92,8 @@ def scan(options: argparse.Namespace) -> int:
         "derived_data": [asdict(item) for item in sorted(derived_reports, key=lambda item: -item.size_bytes)],
         "simulators": [asdict(item) for item in devices],
         "runtimes": [asdict(item) for item in runtimes],
+        "emulators": [asdict(item) for item in emulators],
+        "system_images": [asdict(item) for item in images],
         "local_snapshots": snapshots,
         "warnings": warnings,
     }
@@ -119,6 +129,20 @@ def render(report: dict, hidden: int) -> str:
             f"  {size(item['size_bytes'])}  {item['name']}  {item['identifier']}  devices: {item['devices']}"
             f"  last used {item['last_used'][:10]}{newest}"
         )
+        lines += _blocked(item)
+    lines += ["", "ANDROID EMULATORS"]
+    for item in report["emulators"]:
+        orphan = "" if item["ini"] else "  LEFTOVER, unknown to Android Studio"
+        broken = "  CANNOT START, its system image is gone" if item["image_state"] == "missing" else ""
+        lines.append(
+            f"  {size(item['size_bytes'])}  {item['name']}  {item['target']}"
+            f"  last used {_day(item['last_write'])}{orphan}{broken}"
+        )
+        lines += _blocked(item)
+    lines += ["", "ANDROID SYSTEM IMAGES"]
+    for item in report["system_images"]:
+        newest = "  NEWEST" if item["newest"] else ""
+        lines.append(f"  {size(item['size_bytes'])}  {item['identifier']}{newest}")
         lines += _blocked(item)
     lines += ["", f"LOCAL TIME MACHINE SNAPSHOTS: {len(report['local_snapshots'])}"]
     return "\n".join(lines + [f"WARNING: {text}" for text in report["warnings"]])
@@ -180,6 +204,31 @@ def clean(options: argparse.Namespace) -> int:
             identifier,
             lambda: _pick(simulators.list_runtimes(simulators.list_devices()), "identifier", identifier),
             simulators.delete_runtime,
+            lambda item: item.size_bytes,
+        )
+    home, sdk = android.avd_home(), android.sdk_root()
+
+    def emulators() -> list[android.Emulator]:
+        return android.list_emulators(home, sdk, mac_system.open_paths(), options.idle_minutes)
+
+    def images() -> list[android.SystemImage]:
+        # In a preview the approved emulators still exist, but they will be gone when the images are deleted.
+        leaving = set() if options.yes else set(options.emulator)
+        remaining = [item for item in emulators() if item.blockers or item.name not in leaving]
+        return android.list_images(sdk, remaining, mac_system.open_paths())
+
+    for name in options.emulator:
+        handle(
+            name,
+            lambda: _pick(emulators(), "name", name),
+            android.delete_emulator,
+            lambda item: item.size_bytes,
+        )
+    for identifier in options.system_image:
+        handle(
+            identifier,
+            lambda: _pick(images(), "identifier", identifier),
+            android.delete_image,
             lambda item: item.size_bytes,
         )
     print(f"Free space after: {mac_system.gigabytes(mac_system.free_bytes())}")

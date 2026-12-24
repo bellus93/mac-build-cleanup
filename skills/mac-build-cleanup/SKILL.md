@@ -1,15 +1,15 @@
 ---
 name: mac-build-cleanup
-description: Safely free disk space taken by mobile development on a Mac - Flutter, Android/Gradle, Kotlin Multiplatform and Xcode build folders, Xcode DerivedData, unused iOS simulators and old simulator runtimes. Use whenever the user says their Mac or disk is full, asks to clean up after a build, shows large .apk, .app, .framework or build files, asks what is eating space on a development Mac, wants to remove DerivedData or old simulators, or asks where the space went after deleting files, even if they never say "clean" or name this skill. Keeps release packages and crash symbols, protects builds in use, and deletes only after the user approves a list with sizes. Not for photos, documents, app uninstalling, or cleaning up code.
+description: Safely free disk space taken by mobile development on a Mac - Flutter, Android/Gradle, Kotlin Multiplatform and Xcode build folders, Xcode DerivedData, unused iOS simulators and runtimes, old Android emulators (AVDs) and system images. Use whenever the user says their Mac or disk is full, asks to clean up after a build, shows large .apk, .app, .framework or build files, asks what is eating space on a development Mac, wants to remove DerivedData, old simulators or Android emulators, or asks where the space went after deleting files, even if they never say "clean" or name this skill. Keeps release packages and crash symbols, protects builds in use, and deletes only after the user approves a list with sizes. Not for photos, documents, app uninstalling, or cleaning up code.
 compatibility: macOS with Python 3.9 or later. Xcode is needed only for simulators.
 ---
 
 # Mac build cleanup
 
 Build output is easy to recreate, but it sits next to things that are not: signed packages, the symbols that decode
-crash reports, source folders that happen to be called `build`, and app data inside simulators. The bundled script
-tells them apart and refuses to touch what it cannot prove safe. Your part is to choose sensible candidates, explain
-the consequences, and get the user's approval.
+crash reports, source folders that happen to be called `build`, and app data inside simulators and emulators. The
+bundled script tells them apart and refuses to touch what it cannot prove safe. Your part is to choose sensible
+candidates, explain the consequences, and get the user's approval.
 
 `SKILL_DIR` below is the folder that contains this file.
 
@@ -27,7 +27,8 @@ If they named none, pass the folders where they keep projects. Look for `pubspec
 `*.xcodeproj` in the usual places, or ask. Avoid the whole home folder, which is slow and full of unrelated files. Large
 project folders take a minute or two. Add `--json` if you want to process the result.
 
-DerivedData, simulators, runtimes and Time Machine snapshots are always included.
+DerivedData, simulators, runtimes, Android emulators, system images and Time Machine snapshots are always included, so
+leave the folder out when the user asks only about those.
 
 ## 2. Choose candidates
 
@@ -44,6 +45,11 @@ using the item, or that git tracks files inside it.
 - **Runtimes:** `NEWEST` compares version numbers only. Check the device count before you call the previous one old: a
   new minor release may host a single device while all the others still run on the version before it. Removing a runtime
   means downloading several GB to get it back.
+- **Android emulators:** use the last-used date, and warn about lost app data as for simulators. `CANNOT START` means
+  that the system image was removed: the emulator is useless until that image is downloaded again, but its data is still
+  there. `LEFTOVER` folders have no settings file, so Android Studio does not even show them.
+- **Android system images:** an image is blocked while an emulator needs it. To remove both, pass the emulator and the
+  image in the same command. Unused images hold no user data and can be downloaded again from Android Studio.
 - **Xcode Archives** (`~/Library/Developer/Xcode/Archives`) are not scanned. They hold the symbols of versions that are
   already in the stores, so leave them alone unless the user brings them up.
 
@@ -59,15 +65,17 @@ this session. Then clean only that project's `build` and DerivedData folders.
 ## 4. Preview, then delete
 
 ```bash
-python3 "SKILL_DIR/scripts/build_cleanup.py" clean --build PATH --derived-data PATH --simulator UDID --runtime ID
+python3 "SKILL_DIR/scripts/build_cleanup.py" clean --build PATH --derived-data PATH --simulator UDID --runtime ID \
+  --emulator NAME --system-image ID
 ```
 
-Repeat an option for more items. Without `--yes` this prints a preview. If it matches what the user approved, run the
-same command with `--yes`. Every item is checked again right before deletion, because a build may have started since the
-scan, so `SKIPPED` lines are normal: report them and don't work around them with `rm`.
+Use only the options you need, and repeat one for more items. Without `--yes` this prints a preview. If it matches what
+the user approved, run the same command with `--yes`. Every item is checked again right before deletion, because a build
+may have started since the scan, so `SKIPPED` lines are normal: report them and don't work around them with `rm`.
 
 A simulator that is running is always skipped. If the user wants it gone, they should first confirm that no other tool
-or session is using it; then shut it down with `xcrun simctl shutdown UDID` and repeat.
+or session is using it; then shut it down with `xcrun simctl shutdown UDID` and repeat. The same goes for an Android
+emulator, which the user can close from its own window.
 
 ## 5. Report
 
